@@ -22,6 +22,7 @@ import (
 
 	sourcev1 "github.com/inorbithr/ahto/sdk/go/ahto/source/v1"
 	"github.com/inorbithr/ahto/src/adapters/duckdb"
+	"github.com/inorbithr/ahto/src/buildhealth"
 	"github.com/inorbithr/ahto/src/git"
 	"github.com/inorbithr/ahto/src/internal/jsonval"
 	"github.com/inorbithr/ahto/src/internal/paging"
@@ -609,6 +610,9 @@ func streamSelect(ctx context.Context, engine *query.Engine, sql string, rows, c
 // run and none ends within lake.limits.query_wait.
 var errBusy = status.Error(codes.ResourceExhausted, "too many queries are running; try again in a moment")
 
+// errQueryMemory answers a question that DuckDB had no memory left for.
+var errQueryMemory = status.Error(codes.ResourceExhausted, "the gateway had no memory left for this query; the query itself may be fine: try again in a moment, or ask for less at once")
+
 // admitQuery starts a query a client sends: its context ends after timeout (none when 0),
 // and done ends it. In public mode the timeout is at most lake.limits.query_time, and the
 // query first takes one of lake.limits.query_running places, waiting at most
@@ -685,6 +689,14 @@ func (s *Server) queryError(ctx context.Context, err error) error {
 	return queryStatus(ctx, s.public.Load(), err)
 }
 
+// ownLack is whether err may be the engine's own lack of memory or spill space, which
+// buildhealth reads from the text. The engine has one kind for both; an error of another kind
+// is a wrong query whose own words came back in the message ('out of memory'::INT).
+func ownLack(err error) bool {
+	var qe *query.QueryError
+	return !errors.As(err, &qe) || qe.Kind == "out of memory"
+}
+
 // queryStatus is queryError for a gateway that is public or not; the query worker, which
 // has no Server, answers with it too.
 func queryStatus(ctx context.Context, public bool, err error) error {
@@ -697,6 +709,9 @@ func queryStatus(ctx context.Context, public bool, err error) error {
 		return StatusOf(err) // a path that is not in the snapshot, from Named.Empty
 	case errors.Is(ctx.Err(), context.DeadlineExceeded), errors.Is(err, context.DeadlineExceeded):
 		return status.Error(codes.DeadlineExceeded, "the query ran past its timeout")
+	case ownLack(err) && buildhealth.IsOutOfMemory(err):
+		// The engine's memory is shared by every question that runs: the caller did nothing wrong.
+		return errQueryMemory
 	case errors.As(err, &qe) && public:
 		if qe.Kind == "parser" {
 			return status.Error(codes.InvalidArgument, "the query does not parse (parser error)")
