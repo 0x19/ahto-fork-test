@@ -8,6 +8,8 @@ public: false
 summary: "With identity on, every MCP call without a live session answers 'sign in first', and ahto setup only ever gave agents the Ahto-Write token, which an identity-on gateway ignores. ahto mcp-headers now signs in with the node's key (the existing sign-in, kept in one session file and reused) and prints the headers as JSON; ahto setup writes it as Claude Code's headersHelper, replaces an ahto entry that points at the gateway and lacks working auth, and says plainly that the other agents are not covered yet. The agent gets the network owner's rights."
 ---
 
+Diagram: art-ef36ca76cb6a6d045a75 (artifacts/diagrams/ahto-setup-when-the-gateway-redirects.json), what setup says when the gateway redirects
+
 ## Context
 
 Asked on 2026-12-06: make `ahto setup` give coding agents an MCP connection that works when
@@ -101,7 +103,7 @@ Not done: Codex, Cursor, VS Code, Gemini CLI and Grok Build with identity on; up
 their existing entries; a member-only credential; a monitor (no route or API was added to
 the gateway).
 
-When `--identity auto` gets no answer from the gateway, an existing Claude Code entry is kept unchanged and one line says so; `--identity on|off` chooses explicitly, and a new entry falls back to the write token.
+When `--identity auto` gets no answer from the gateway, an existing Claude Code entry is kept unchanged and one line says so; `--identity on|off` chooses explicitly, and a new entry falls back to the write token. A gateway that redirects (http behind a front that serves https) counts as no answer, and the line says "the gateway redirected; use its https URL", or "use the address it answers on" when the address is https already: the probe follows no redirect, because a sign-in must not travel to another address (issue #1826).
 
 ## 2026-12-06: member credential and the other five agents (issues #1004, #1005)
 
