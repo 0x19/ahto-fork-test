@@ -84,3 +84,5 @@ scheduler pays nothing for the feature.
 After a step back to an older ahto the settings can hold a monitor of the kind `grpc`, which this version
 cannot check yet. It is kept and shown as paused, and it is checked again after the update. Versions up to
 0.2.18 do not start with such a monitor: remove it before you go back to one of them.
+
+This line is a test of the check for changes from outside.
